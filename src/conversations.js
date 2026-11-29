@@ -241,6 +241,17 @@ async function answerChat({ target, user, prompt, deliver, message, member }) {
 }
 
 const safeReply = { parse: [], repliedUser: false };
+const activeChat = new Map();
+const followupWindow = 90_000;
+function continuation(message,botId){
+ const session=activeChat.get(message.channelId);
+ if(!session||session.user!==message.author.id||Date.now()-session.at>followupWindow||session.turns>=8)return false;
+ const content=(message.content||'').trim();
+ if(!content||message.reference?.messageId||message.mentions.users.size||/^https?:|^[/!]|^<[:a]/i.test(content))return false;
+ if(/^(?:bye|goodbye|goodnight|good night|stop|stop replying|talk later|gtg|brb|thanks|thank you|nvm|nevermind)[!. ]*$/i.test(content)){activeChat.delete(message.channelId);return false}
+ return true;
+}
+
 
 export async function handleDirectChat(message, botId, onReply = () => {}) {
   const content = message.content || '';
@@ -257,7 +268,10 @@ export async function handleDirectChat(message, botId, onReply = () => {}) {
     const previous = await message.fetchReference().catch(() => null);
     replyToBot = previous?.author?.id === botId;
   }
+  const implicit = message.guildId === LUMIVIBE_GUILD_ID && !mentioned && !byName && !replyToBot && continuation(message,botId);
+  if (!implicit && !mentioned && !byName && !replyToBot) activeChat.delete(message.channelId);
   if (
+    !implicit &&
     !mentioned &&
     !byName &&
     !replyToBot &&
@@ -265,7 +279,7 @@ export async function handleDirectChat(message, botId, onReply = () => {}) {
     !content.includes('<@!' + botId + '>')
   )
     return false;
-  const { prompt } = directAddress(content, botId, mentioned, replyToBot);
+  const { prompt } = implicit ? {prompt:content.trim()} : directAddress(content, botId, mentioned, replyToBot);
   if (!channelAllowed(message.guildId, message.channelId) || memberMuted(message.guildId, message.author.id))
     return true;
   if (!permitted(message.channelId)) {
@@ -286,7 +300,12 @@ export async function handleDirectChat(message, botId, onReply = () => {}) {
       message,
       deliver: (content) => message.reply({ content, allowedMentions: safeReply }),
     });
-    if (delivered) onReply();
+    if (delivered) {
+      const previous=activeChat.get(message.channelId);
+      if(activeChat.size>=500)activeChat.delete(activeChat.keys().next().value);
+      activeChat.set(message.channelId,{user:message.author.id,at:Date.now(),turns:implicit?(previous?.turns||0)+1:0});
+      onReply();
+    }
   } catch (error) {
     console.error('Direct chat failed:', error.message);
     await message.reply({
