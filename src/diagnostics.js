@@ -1,3 +1,4 @@
+import { publishVerification } from './verification.js';
 import { Events, GatewayIntentBits, PermissionFlagsBits, ChannelType } from 'discord.js';
 import { LUMIVIBE_GUILD_ID } from './channels.js';
 import { commandDefinitions } from './command-schema.js';
@@ -62,6 +63,7 @@ export async function runDiagnostics(client) {
     try { await log.send({ content: report, allowedMentions: { parse: [] } }); }
     catch { console.warn('Lumira diagnostic report delivery failed'); }
   }
+  if (canSend(testChannel)) await publishVerification(testChannel, results).catch(error => console.error('Verification board:', error.message));
   return results;
 }
 
