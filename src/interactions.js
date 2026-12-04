@@ -1,3 +1,4 @@
+import { handleVerification } from './verification.js';
 import { socialLoreCommand, socialLoreButton } from './social-lore-commands.js';
 import { copyExpressionCommand } from './expression-copy.js';
 import { egoCommand, memoryCommand, privacyCommand, profileCommand } from './member-commands.js';
@@ -48,6 +49,10 @@ const buttons = new Map([
 export const commandNames = [...commands.keys()];
 
 export async function handleInteraction(interaction) {
+  if (interaction.customId?.startsWith('lumira-verify:')) {
+    try { await handleVerification(interaction); } catch (error) { console.error('Verification interaction:', error.message); }
+    return;
+  }
   let handler;
   if (interaction.isChatInputCommand()) handler = commands.get(interaction.commandName);
   if (interaction.isButton() && interaction.customId.startsWith('lumira:')) {
