@@ -1,3 +1,4 @@
+import { seriousTopic, compassionateReply } from './serious-context.js';
 import { socialLoreContext } from './social-lore.js';
 import { MessageFlags } from 'discord.js';
 import { queuedReply } from './ai.js';
@@ -156,6 +157,14 @@ async function answerChat({ target, user, prompt, deliver, message, member }) {
     const speakerName = canonicalMemberName(user.id,guild.ownerId,member?.displayName,user.username);
     if(isIdentityQuestion(prompt)){
       await deliver('You’re '+speakerName+'! 💙');
+      return true;
+    }
+    const currentSerious = seriousTopic(prompt);
+    const recentSerious = prior.filter(t=>t.role==='Member').slice(-3).some(t=>seriousTopic(t.text));
+    if(currentSerious || recentSerious){
+      const answer=compassionateReply(currentSerious,Boolean(currentSerious));
+      await deliver(answer);
+      if(queue.generation===generation)remember(key,prior,prompt,answer);
       return true;
     }
     const stored = memoryStatus(guildId, user.id);
