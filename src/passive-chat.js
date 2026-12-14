@@ -1,3 +1,4 @@
+import { seriousTopic } from './serious-context.js';
 import { bump } from './cards.js';
 import { LUMIVIBE_GUILD_ID, publicSocialChannel, spontaneousChannels, spontaneousEnabled } from './channels.js';
 import { channelAllowed, memberMuted, personality, settings } from './features.js';
@@ -81,6 +82,7 @@ export async function spontaneousChat(message) {
     ...room.history.filter((turn) => now - turn.time < 10 * minute && !memberMuted(message.guildId, turn.author)),
     { author: message.author.id, text: text.slice(0, 350), time: now },
   ].slice(-12);
+  if (seriousTopic(text) || room.history.some(t=>seriousTopic(t.text))) return;
   if (room.pending) return;
   const opportunity = passiveOpportunity({
     ...room,
@@ -127,6 +129,7 @@ export async function spontaneousChat(message) {
 export async function socialReaction(message) {
   if (message.guildId !== LUMIVIBE_GUILD_ID || !publicSocialChannel(message.channel) || !chatAllowed(message))
     return;
+  if (seriousTopic(message.content) || roomState(message.channelId).history.some(t=>Date.now()-t.time<10*minute && seriousTopic(t.text))) return;
   const emoji = emojiForSocialMessage(message.content);
   if (!emoji || Math.random() > 0.12) return;
   const room = roomState(message.channelId);
