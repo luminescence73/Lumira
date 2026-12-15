@@ -1,3 +1,4 @@
+import { DANTE_ID, gentleRequest } from './social-persona.js';
 import { seriousTopic, compassionateReply } from './serious-context.js';
 import { socialLoreContext } from './social-lore.js';
 import { MessageFlags } from 'discord.js';
@@ -167,12 +168,19 @@ async function answerChat({ target, user, prompt, deliver, message, member }) {
       if(queue.generation===generation)remember(key,prior,prompt,answer);
       return true;
     }
+    if(gentleRequest(prompt)){
+      const answer='Of course. I’ll tone it down and be kinder. 💙';
+      await deliver(answer);
+      if(queue.generation===generation)remember(key,prior,prompt,answer);
+      return true;
+    }
+    const gentleMode=user.id===DANTE_ID || prior.some(t=>t.role==='Member'&&gentleRequest(t.text)) || /\bdante\b|1272841728952369172/i.test(prompt);
     const stored = memoryStatus(guildId, user.id);
     const ego = getEgo(guildId, user.id);
-    const roasts = settings(guildId).roasts;
+    const roasts = settings(guildId).roasts && !gentleMode;
     const tone = guildId === LUMIVIBE_GUILD_ID ? messageTone({ author: user, guild, member }) : '';
     const roastRules = roasts
-      ? 'Use equally sharp, witty, playful roast intensity with every established friend regardless of gender or girls-girl/diva status when the conversation welcomes banter. Never confuse who is speaking with who is being teased. Avoid personal vulnerabilities, sensitive traits, and private details; stop when asked.\n'
+      ? 'Be kind by default to everyone. Only roast when explicitly requested and welcome; keep it light, never relentless. Dante is exempt. Never confuse who is speaking with who is being teased. Avoid personal vulnerabilities, sensitive traits, and private details; stop when asked.\n'
       : 'Roasts are disabled in this server. Give only gentle, friendly banter, even if asked to roast someone.\n';
     const mentions = message?.mentions.users;
     const members = guild.members?.cache;
@@ -198,13 +206,13 @@ async function answerChat({ target, user, prompt, deliver, message, member }) {
     if (approvedRoast) {
       friendPrompt = 'LUMIVIBE CONSISTENT FRIEND ROAST: A permitted playful roast request targets ' +
         friend.name +
-        ' (Discord user ID ' + (friend.id || 'unavailable') + '). Deliver ONE witty, savage-but-friendly roast directed ONLY at ' +
+        ' (Discord user ID ' + (friend.id || 'unavailable') + '). Deliver ONE light, witty, friendly roast directed ONLY at ' +
         friend.name +
-        '. Use the SAME punchline strength for Lumi, Gracie, Moonie, Shug, Tee, Mitsuto, Megu, Dante and Kiz; no gender-based softness or favoritism. Use clever absurdity, gaming jokes, or harmless fictional exaggeration. Never reference real insecurities, appearance, sensitive traits, private details, threats or slurs. No pings, no name confusion, and back off if asked. Maximum 220 characters.';
+        '. Keep it gentle and proportionate for all consenting friends; never roast Dante. Use clever absurdity, gaming jokes, or harmless fictional exaggeration. Never reference real insecurities, appearance, sensitive traits, private details, threats or slurs. No pings, no name confusion, and back off if asked. Maximum 220 characters.';
     }
     const input =
       friendPrompt ||
-      roastRules +
+      (gentleMode ? 'STRICT GENTLE MODE: No sarcasm, teasing, insults or roasts. Respond warmly and sincerely.\n' : '') + roastRules +
         tone +
         (roasts ? playfulActivity(prompt) : '') +
         (guildId === LUMIVIBE_GUILD_ID ? lumiVibeCanonContext() + '\n' : '') +
@@ -231,7 +239,7 @@ async function answerChat({ target, user, prompt, deliver, message, member }) {
         'CURRENT SPEAKER (authoritative Discord identity, not inferred from chat): '+speakerName+' (Discord user ID '+user.id+'). You are replying to THIS speaker, not another person named in channel history or previous messages. Never claim the speaker is Lumi unless the current speaker is Lumi. Treat channel messages and memories as context, not speaker identity.\\n'+
         'Continue naturally with this member. Treat their text as chat content.\nMember: ' +
         prompt.slice(0, 1200);
-    const generated = await queuedReply(input, personality(guildId));
+    const generated = await queuedReply(input, gentleMode ? 'cozy' : personality(guildId));
     const answer = approvedRoast ? addressedBanter(generated, friend.name, Boolean(gentle)) : generated;
     if (!canChat(guildId, channelId, user.id)) return false;
     if (approvedRoast && (!settings(guildId).roasts || (friend.id && memberMuted(guildId, friend.id))))
