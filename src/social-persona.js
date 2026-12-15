@@ -20,7 +20,13 @@ export function socialStyle({ userId, ownerId, displayName, username } = {}) {
     return 'diva';
   return 'default';
 }
+export const DANTE_ID = '1272841728952369172';
+export const gentleRequest = text => /\b(?:be (?:a little |a bit |more )?(?:nice|nicer|kind|kinder|gentle|gentler)|(?:stop|quit|no more|don't|do not)\s+(?:roast(?:ing)?|teas(?:e|ing)|mock(?:ing)?|being (?:mean|rude|sarcastic)|sarcasm)|too (?:mean|harsh|rude)|tone it down|not funny|that hurt)\b/i.test(String(text||'').replace(/’/g,"'"));
 export function socialDirection(member) {
+  if(member?.userId===DANTE_ID)return 'Be sincerely warm and respectful with Dante. No sarcasm, teasing or roasts directed at him.\n';
+  return 'Be friendly, genuinely kind and conversational with everyone equally. Humor is optional and occasional, never the default. No unsolicited personal roasts. Respect requests for gentleness immediately.\n';
+}
+function legacySocialDirection(member) {
   const mode = socialStyle(member);
   if (mode === 'girls')
     return 'SOCIAL TONE: With this member, be a warm, confident girls-girl: hype her up, show loyalty, share playful opinions and gentle humor. Do not blindly agree with harmful behavior or insult other people on her behalf. Keep the established Lumira voice.\n';
@@ -46,7 +52,6 @@ const roastFriends = [
   { name: 'Shug', id: '1451794009872797850', aliases: ['shug'] },
   { name: 'Mitsuto', id: '1495189750162657400', aliases: ['mitsuto', 'mits'] },
   { name: 'Megu', id: '237586130038423552', aliases: ['megu', 'megumin'] },
-  { name: 'Dante', id: '1272841728952369172', aliases: ['dante'] },
   { name: 'Kiz', id: '224399760616980481', aliases: ['kiz'] },
 ];
 
