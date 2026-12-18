@@ -1,3 +1,4 @@
+import { inLumiVibe } from './guild-scope.js';
 import { handleVerification } from './verification.js';
 import { socialLoreCommand, socialLoreButton } from './social-lore-commands.js';
 import { copyExpressionCommand } from './expression-copy.js';
@@ -49,6 +50,7 @@ const buttons = new Map([
 export const commandNames = [...commands.keys()];
 
 export async function handleInteraction(interaction) {
+  if (!inLumiVibe(interaction)) return;
   if (interaction.customId?.startsWith('lumira-verify:')) {
     try { await handleVerification(interaction); } catch (error) { console.error('Verification interaction:', error.message); }
     return;

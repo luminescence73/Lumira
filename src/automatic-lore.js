@@ -1,3 +1,4 @@
+import { inLumiVibe } from './guild-scope.js';
 import { Events } from 'discord.js';
 import { bump } from './cards.js';
 import { publicSocialChannel } from './channels.js';
@@ -20,12 +21,12 @@ export function installAutomaticLore(client) {
     return t;
   }
   client.on(Events.MessageReactionAdd, async (reaction, user) => {
-    if (user.bot) return;
+    if (user.bot || !inLumiVibe(reaction.message)) return;
     try {
       if (reaction.partial) reaction = await reaction.fetch();
       const message = reaction.message.partial ? await reaction.message.fetch() : reaction.message;
       if (
-        !message.inGuild() ||
+        !inLumiVibe(message) || !message.inGuild() ||
         message.author.bot ||
         !publicSocialChannel(message.channel) ||
         !settings(message.guildId).autoScrapbook ||
@@ -72,7 +73,7 @@ export function installAutomaticLore(client) {
   });
 
   client.on(Events.MessageDelete, async (message) => {
-    if (!message.guildId) return;
+    if (!inLumiVibe(message)) return;
     try {
       await removeMessageMoment(message.guildId, message.id);
     } catch (e) {

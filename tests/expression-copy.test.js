@@ -18,16 +18,17 @@ test('copies a custom emoji code with animation intact', async () => {
   assert.equal(result.name, 'new_dance');
 });
 
-test('copies a cross-server sticker from a readable linked message in its original format', async () => {
-  const input = 'https://discord.com/channels/10/20/30';
+test('copies a sticker from an authorized LumiVibe linked message in its original format', async () => {
+  const input = 'https://discord.com/channels/1472157525490139174/20/30';
   const sticker = { id: '123456789012345678', name: 'Sparkle Dance', format: StickerFormatType.APNG, tags: '✨' };
   const channel = {
-    guildId: '10',
+    guildId: '1472157525490139174',
     guild: { members: { fetch: async (id) => ({ id }) } },
     permissionsFor: (member) => ({ has: () => member.id === 'authorized-reader' }),
     messages: { fetch: async () => ({ stickers: new Collection([[sticker.id, sticker]]) }) },
   };
   const client = { channels: { fetch: async () => channel } };
+  await assert.rejects(resolveExpressionSource({ channels: { fetch: () => assert.fail('foreign channel fetch') } }, 'sticker', 'https://discord.com/channels/10/20/30', 'authorized-reader'), /must be from LumiVibe/);
   await assert.rejects(resolveExpressionSource(client, 'sticker', input, 'other-user'), /access to read/);
   const source = await resolveExpressionSource(client, 'sticker', input, 'authorized-reader');
   const bytes = Buffer.from('APNG fixture');
@@ -60,7 +61,7 @@ test('the copy slash command is available directly in the LumiVibe guild', async
   const { registerLumiVibeCopyCommand } = await import('../src/startup-jobs.js');
   let local;
   const guild = {
-    id: 'test-guild',
+    id: '1472157525490139174',
     commands: {
       create: async (definition) => (local = { ...definition, id: 'copy-command' }),
       fetch: async (id) => {

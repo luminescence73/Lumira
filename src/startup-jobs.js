@@ -46,10 +46,7 @@ async function runJob(label, job) {
 }
 
 async function prepareGuild(guild) {
-  if (guild.id !== LUMIVIBE_GUILD_ID) {
-    await runJob('member directory', () => syncRoster(guild));
-    return;
-  }
+  if (guild.id !== LUMIVIBE_GUILD_ID) return;
 
   // Start member discovery while the server layout is reconciled.
   const memberSync = runJob('member directory', () => syncRoster(guild));
@@ -64,6 +61,7 @@ async function prepareGuild(guild) {
 }
 
 export async function registerLumiVibeCopyCommand(guild) {
+  if (guild.id !== LUMIVIBE_GUILD_ID) throw Error('LumiVibe guild required');
   const definition = commandDefinitions().find((command) => command.name === 'lumira-copy');
   const registered = await guild.commands.create(definition);
   const confirmed = await guild.commands.fetch(registered.id, { force: true });
@@ -80,25 +78,23 @@ export function installReadyJobs(client, scheduleInterval, scheduleTimeout) {
   client.once(Events.ClientReady, (readyClient) => {
     console.log('Lumira online as ' + readyClient.user.tag);
     void checkChatProvider();
+    const guild = readyClient.guilds.cache.get(LUMIVIBE_GUILD_ID);
+    // Remove stale global commands; register exclusively in the trusted guild.
     void runJob('slash command registration', async () => {
-      const guildId = process.env.DISCORD_GUILD_ID;
-      const commands = guildId
-        ? (await readyClient.guilds.fetch(guildId)).commands
-        : readyClient.application.commands;
-      await commands.set(commandDefinitions());
-      console.log('Registered Lumira slash commands' + (guildId ? ' in configured guild' : ' globally'));
+      await readyClient.application.commands.set([]);
+      if (!guild || guild.id !== LUMIVIBE_GUILD_ID) return;
+      await guild.commands.set(commandDefinitions());
+      console.log('Registered Lumira slash commands in LumiVibe only');
+      await registerLumiVibeCopyCommand(guild);
     });
-    for (const guild of readyClient.guilds.cache.values()) {
+    if (guild && guild.id === LUMIVIBE_GUILD_ID) {
       void prepareGuild(guild);
-      if (guild.id === LUMIVIBE_GUILD_ID) {
-        void runJob('LumiVibe copy command registration', () => registerLumiVibeCopyCommand(guild));
-        const classify = async () => {
-          const result = await runJob('emoji organization', () => organizeVisualEmojis(guild));
-          if (result) console.log('LumiVibe emoji organization:', JSON.stringify(result));
-        };
-        scheduleTimeout(classify, 5_000);
-        scheduleInterval(classify, 60_000);
-      }
+      const classify = async () => {
+        const result = await runJob('emoji organization', () => organizeVisualEmojis(guild));
+        if (result) console.log('LumiVibe emoji organization:', JSON.stringify(result));
+      };
+      scheduleTimeout(classify, 5_000);
+      scheduleInterval(classify, 60_000);
     }
   });
 }

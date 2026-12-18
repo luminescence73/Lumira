@@ -37,7 +37,7 @@ const responses = () =>
   new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'A very Lumira reply.' }] } }] }));
 
 function interaction(commandName, sub, overrides = {}) {
-  const guild = { id: 'test-community', ownerId: 'owner', roles: { everyone: {} } };
+  const guild = { id: LUMIVIBE_GUILD_ID, ownerId: 'owner', roles: { everyone: {} } };
   const calls = [];
   return {
     commandName,
@@ -105,7 +105,7 @@ test('startup loads persisted state, logs into the injected gateway and register
     timers.map(([, delay]) => delay),
     [600_000, 86_400_000, 60_000],
   );
-  assert.deepEqual(commands.map((command) => command.name).sort(), [...commandNames].sort());
+  assert.deepEqual(commands, [], 'no global commands registered without LumiVibe');
   assert.equal(commandDefinitions().length, commandNames.length);
   assert.ok(createClient().options.intents.has(GatewayIntentBits.GuildExpressions));
   assert.ok(createClient().options.partials.includes(Partials.GuildMember));
@@ -122,6 +122,12 @@ test('history is reachable and member attempts to edit it are denied', async () 
   await handleInteraction(denied);
   assert.match(denied.calls[0][1].content, /Only Lumi/i);
   assert.equal(denied.calls[0][1].flags, MessageFlags.Ephemeral);
+});
+
+test('foreign-guild interactions never dispatch or respond', async () => {
+  const foreign = interaction('lumira-admin', 'apply', { guildId: 'foreign' });
+  await handleInteraction(foreign);
+  assert.deepEqual(foreign.calls, []);
 });
 
 test('admin command remains owner-only', async () => {
@@ -187,7 +193,7 @@ test('two rapid direct turns are serialized, share context and respect roast-off
   assert.deepEqual(replies[1].allowedMentions, { parse: [], repliedUser: false });
   assert.match(prompts[1], /hello there/);
   assert.match(prompts[1], /Roasts are disabled/);
-  assert.match(prompts[1], /affectionate, witty diva/);
+  assert.match(prompts[1], /Be friendly, genuinely kind and conversational with everyone equally/);
   await setMemberMuted(guild.id, message.author.id, true);
   await handleDirectChat({ ...message, content: 'Lumira still here?' }, '99');
   assert.equal(replies.length, 2);
@@ -259,9 +265,10 @@ test('emoji reactions avoid distress, private channels, and concurrent repeat re
 
 test('Tee can request a playful roast of Mitsuto by mention, and the roast switch still applies', async (t) => {
   const { friendRoastTarget } = await import('../src/social-persona.js');
-  for (const name of ['Tee', 'Shug', 'Mitsuto', 'Megu', 'Dante', 'Kiz']) {
+  for (const name of ['Tee', 'Shug', 'Mitsuto', 'Megu', 'Kiz']) {
     assert.equal(friendRoastTarget('roast ' + name)?.name, name);
   }
+  assert.equal(friendRoastTarget('roast Dante'), null, 'Dante is exempt from roasts');
   assert.equal(friendRoastTarget('roast Gracie for Tee'), null);
   assert.equal(friendRoastTarget('do not roast Tee'), null);
   const prompts = [];
@@ -406,7 +413,7 @@ test('Diva Court responds once using the deferred interaction, including on prov
 });
 
 test('roast battles honor the kill switch, keep comebacks, and roll back failed rounds', async () => {
-  await setSetting('test-community', 'roasts', false);
+  await setSetting(LUMIVIBE_GUILD_ID, 'roasts', false);
   const blocked = interaction('lumira-play', 'roast');
   await handleInteraction(blocked);
   assert.match(blocked.calls[0][1].content, /disabled/);
@@ -445,14 +452,14 @@ test('Who Said That prevents round overwrites and lets the host or a moderator r
 test('temporary reminder errors are retried, one failure does not block the next event, and existing records load', async () => {
   const legacy = { channel: 'first', title: 'First event', when: Date.now() - 1_000, sent: false };
   const second = { channel: 'second', title: 'Second event', when: legacy.when, sent: false };
-  await writeFile(path.join(directory, 'events.json'), JSON.stringify({ guild: { events: [legacy, second] } }));
+  await writeFile(path.join(directory, 'events.json'), JSON.stringify({ [LUMIVIBE_GUILD_ID]: { events: [legacy, second] } }));
   await loadEvents();
   const delivered = [];
   let attempts = 0;
   const client = {
     channels: {
       fetch: async (id) => ({
-        guildId: 'guild',
+        guildId: LUMIVIBE_GUILD_ID,
         isTextBased: () => true,
         send: async (payload) => {
           if (id === 'first' && ++attempts === 1) throw Error('transient');

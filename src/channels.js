@@ -1,7 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { channelAllowed } from './features.js';
 
-export const LUMIVIBE_GUILD_ID = '1472157525490139174';
+import { inLumiVibe } from './guild-scope.js';
+export { LUMIVIBE_GUILD_ID } from './guild-scope.js';
 const ids = (value = '') =>
   new Set(
     value
@@ -19,7 +20,7 @@ export function permitted(channelId) {
 
 export function publicSocialChannel(channel) {
   return Boolean(
-    channel?.guild &&
+    inLumiVibe(channel) && channel?.guild &&
     channel.type !== ChannelType.PrivateThread &&
     channelAllowed(channel.guild.id, channel.id) &&
     (!channel.isThread?.() || (channel.parent && channelAllowed(channel.guild.id, channel.parent.id))) &&

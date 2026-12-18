@@ -15,6 +15,8 @@ function emojiFromMarkup(match) {
 }
 
 async function readSourceMessage(client, userId, [, guildId, channelId, messageId]) {
+  if (guildId !== LUMIVIBE_GUILD_ID)
+    throw Error('Message links must be from LumiVibe. Use a sticker ID or a custom emoji code instead.');
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (channel?.guildId !== guildId || !channel.messages?.fetch)
     throw Error('Lumira cannot read that channel. Use a sticker ID or a custom emoji code instead.');

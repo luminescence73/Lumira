@@ -1,3 +1,4 @@
+import { LUMIVIBE_GUILD_ID, inLumiVibe } from './guild-scope.js';
 import { createHash } from 'node:crypto';
 import { dueEvents, finishEvent } from './events.js';
 
@@ -12,12 +13,13 @@ export function createReminderDelivery(
     try {
       for (const { guildId, event } of getDue(now())) {
         try {
+          if (guildId !== LUMIVIBE_GUILD_ID) continue;
           if (!channelAllowed(guildId, event.channel) || now() - event.when > 7 * 86400_000) {
             await finish(event);
             continue;
           }
           const channel = await client.channels.fetch(event.channel);
-          if (channel?.guildId === guildId && publicSocialChannel(channel) && channel.isTextBased()) {
+          if (inLumiVibe(channel) && channel?.guildId === guildId && publicSocialChannel(channel) && channel.isTextBased()) {
             // An enforced nonce avoids duplicate sends on immediate retries after a partial failure.
             await channel.send({
               content: '📅 **LumiVibe event:** ' + event.title,

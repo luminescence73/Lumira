@@ -1,6 +1,6 @@
 import { createHolidayDelivery } from './holidays.js';
 import { installDiagnostics } from './diagnostics.js';
-import { commandDefinitions } from './command-schema.js';
+import { inLumiVibe } from './guild-scope.js';
 import { loadSocialLore } from './social-lore.js';
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { loadAdmin } from './admin.js';
@@ -50,7 +50,7 @@ export function installBot(client, { scheduleInterval = interval, scheduleTimeou
   installAutomaticLore(client);
   client.on(Events.InteractionCreate, handleInteraction);
   client.on(Events.MessageCreate, async (message) => {
-    if (!message.inGuild() || message.author.bot || message.webhookId || !client.user) return;
+    if (!inLumiVibe(message) || !message.inGuild() || message.author.bot || message.webhookId || !client.user) return;
     try {
       pulse(message);
       if (await handleExpressionCopyMessage(message, client)) return;
@@ -96,18 +96,6 @@ export async function startBot({ token, client, scheduleInterval, scheduleTimeou
     client = createClient({ memberEvents });
   }
   installBot(client, { scheduleInterval, scheduleTimeout });
-  client.once(Events.ClientReady, async () => {
-    try {
-      // Replace stale global commands, then remove guild-scoped duplicates.
-      await client.application.commands.set(commandDefinitions());
-      for (const guild of client.guilds.cache.values()) {
-        await guild.commands.set([]);
-      }
-      console.log('Lumira slash commands synchronized');
-    } catch (error) {
-      console.error('Lumira slash command synchronization failed:',error.message);
-    }
-  });
   await client.login(token);
   return client;
 }
